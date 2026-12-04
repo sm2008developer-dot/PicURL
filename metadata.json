@@ -1,0 +1,6 @@
+{
+  "name": "PicUEL",
+  "description": "Free client-side image optimizer, converter, and instant image-to-link hosting platform with developer API keys, batch processing, and server-side auto-delete.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

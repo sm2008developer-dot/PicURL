@@ -1,0 +1,210 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private Google-authenticated user profile for PicURL (picurl-ebc17).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^https://.*"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "UserApiKey": {
+      "title": "UserApiKey",
+      "description": "Persistent user-created PicURL API key. Never rotates automatically; deleted only when user removes it.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "key": {
+          "type": "string",
+          "minLength": 55,
+          "maxLength": 55,
+          "pattern": "^(picurl|picuel)_[a-f0-9]{48}$"
+        },
+        "autoDetectDefault": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "label", "key", "autoDetectDefault", "createdAt", "updatedAt"]
+    },
+    "HostedFileRecord": {
+      "title": "HostedFileRecord",
+      "description": "Lightweight metadata for any hosted PicURL file (image, APK, archive, media, document). Never stores raw binary data.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "filename": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+\\.[a-z0-9]{1,12}$"
+        },
+        "url": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 500,
+          "pattern": "^https?://.+"
+        },
+        "mime": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "extension": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12,
+          "pattern": "^[a-z0-9]{1,12}$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["image", "apk", "archive", "video", "audio", "document", "other"]
+        },
+        "size": {
+          "type": "integer"
+        },
+        "originalSize": {
+          "type": "integer"
+        },
+        "width": {
+          "type": "integer"
+        },
+        "height": {
+          "type": "integer"
+        },
+        "sha256": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "apkPackage": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "apkVersionName": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "apkVersionCode": {
+          "type": "integer"
+        },
+        "apkMinSdk": {
+          "type": "integer"
+        },
+        "apkTargetSdk": {
+          "type": "integer"
+        },
+        "expiration": {
+          "type": "integer"
+        },
+        "neverExpires": {
+          "type": "boolean"
+        },
+        "expiresAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "filename",
+        "url",
+        "mime",
+        "extension",
+        "category",
+        "size",
+        "originalSize",
+        "expiration",
+        "neverExpires",
+        "expiresAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only Google-authenticated user profile."
+    },
+    "/users/{userId}/apiKeys/{keyId}": {
+      "schema": { "$ref": "#/entities/UserApiKey" },
+      "description": "Owner-only persistent PicURL API keys (unlimited per account, never auto-changed)."
+    },
+    "/users/{userId}/files/{fileId}": {
+      "schema": { "$ref": "#/entities/HostedFileRecord" },
+      "description": "Owner-only universal hosted file metadata (images, APKs, archives, media, documents)."
+    }
+  }
+}

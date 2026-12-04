@@ -1,0 +1,287 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ── Hardened Global Primitives ──────────────────────────────────────────
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    // ── Schema Validation Blueprints ────────────────────────────────────────
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_-]+$')
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500 && data.photoURL.matches('^https://.*')))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserApiKey(data, userId, keyId) {
+      return data.keys().hasAll(['id', 'ownerId', 'label', 'key', 'autoDetectDefault', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'label', 'key', 'autoDetectDefault', 'createdAt', 'updatedAt'])
+        && data.id is string
+        && data.id == keyId
+        && data.id.size() >= 4
+        && data.id.size() <= 64
+        && data.id.matches('^[a-zA-Z0-9_-]+$')
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.label is string
+        && data.label.size() >= 1
+        && data.label.size() <= 80
+        && data.key is string
+        && data.key.size() == 55
+        && data.key.matches('^(picurl|picuel)_[a-f0-9]{48}$')
+        && data.autoDetectDefault is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHostedFile(data, userId, fileId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'title',
+          'filename',
+          'url',
+          'mime',
+          'extension',
+          'category',
+          'size',
+          'originalSize',
+          'expiration',
+          'neverExpires',
+          'expiresAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'title',
+          'filename',
+          'url',
+          'mime',
+          'extension',
+          'category',
+          'size',
+          'originalSize',
+          'width',
+          'height',
+          'sha256',
+          'apkPackage',
+          'apkVersionName',
+          'apkVersionCode',
+          'apkMinSdk',
+          'apkTargetSdk',
+          'expiration',
+          'neverExpires',
+          'expiresAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && data.id == fileId
+        && data.id.size() >= 6
+        && data.id.size() <= 32
+        && data.id.matches('^[a-zA-Z0-9_-]+$')
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 140
+        && data.filename is string
+        && data.filename.size() >= 3
+        && data.filename.size() <= 80
+        && data.filename.matches('^[a-zA-Z0-9_-]+\\.[a-z0-9]{1,12}$')
+        && data.url is string
+        && data.url.size() >= 8
+        && data.url.size() <= 500
+        && data.url.matches('^https?://.+')
+        && data.mime is string
+        && data.mime.size() >= 3
+        && data.mime.size() <= 120
+        && data.extension is string
+        && data.extension.size() >= 1
+        && data.extension.size() <= 12
+        && data.extension.matches('^[a-z0-9]{1,12}$')
+        && data.category is string
+        && data.category.size() <= 16
+        && data.category in ['image', 'apk', 'archive', 'video', 'audio', 'document', 'other']
+        && data.size is int
+        && data.size >= 1
+        && data.originalSize is int
+        && data.originalSize >= 1
+        && (!('width' in data) || (data.width is int && data.width >= 0 && data.width <= 20000))
+        && (!('height' in data) || (data.height is int && data.height >= 0 && data.height <= 20000))
+        && (!('sha256' in data) || (data.sha256 is string && data.sha256.size() <= 64))
+        && (!('apkPackage' in data) || (data.apkPackage is string && data.apkPackage.size() <= 180))
+        && (!('apkVersionName' in data) || (data.apkVersionName is string && data.apkVersionName.size() <= 64))
+        && (!('apkVersionCode' in data) || (data.apkVersionCode is int && data.apkVersionCode >= 0))
+        && (!('apkMinSdk' in data) || (data.apkMinSdk is int && data.apkMinSdk >= 0 && data.apkMinSdk <= 100))
+        && (!('apkTargetSdk' in data) || (data.apkTargetSdk is int && data.apkTargetSdk >= 0 && data.apkTargetSdk <= 100))
+        && data.expiration is int
+        && data.expiration >= 0
+        && data.expiration <= 2592000
+        && data.neverExpires is bool
+        && data.expiresAt is int
+        && data.expiresAt >= 0
+        && (
+          (data.neverExpires == true && data.expiration == 0 && data.expiresAt == 0)
+          || (data.neverExpires == false && data.expiration > 0 && data.expiresAt > 0)
+        )
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ── Collection: /users/{userId} ─────────────────────────────────────────
+
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // ── Subcollection: /users/{userId}/apiKeys/{keyId} ────────────────────
+
+      match /apiKeys/{keyId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(keyId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isVerifiedOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(keyId)
+          && isValidUserApiKey(incoming(), userId, keyId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(keyId)
+          && isValidUserApiKey(incoming(), userId, keyId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().key == existing().key
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['label', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['autoDetectDefault', 'updatedAt'])
+          )
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(keyId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // ── Subcollection: /users/{userId}/files/{fileId} ─────────────────────
+
+      match /files/{fileId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(fileId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isVerifiedOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(fileId)
+          && isValidHostedFile(incoming(), userId, fileId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(fileId)
+          && isValidHostedFile(incoming(), userId, fileId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().filename == existing().filename
+          && incoming().url == existing().url
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['expiration', 'neverExpires', 'expiresAt', 'updatedAt'])
+          )
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(fileId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}
