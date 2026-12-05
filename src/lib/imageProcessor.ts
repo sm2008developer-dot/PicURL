@@ -60,12 +60,16 @@ export function formatEmbedCode(
   title: string,
   format: LinkFormat,
   isImage = true,
+  shareUrl?: string,
 ): string {
   const safeAlt = title.replace(/"/g, '&quot;');
   const safeMd = title.replace(/[\[\]()]/g, '');
   const downloadUrl = url.includes('?') ? `${url}&download=1` : `${url}?download=1`;
+  const computedShareUrl = shareUrl || url.replace(/\/(f|i)\//, '/p/');
 
   switch (format) {
+    case 'share':
+      return computedShareUrl;
     case 'download':
       return downloadUrl;
     case 'html':

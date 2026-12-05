@@ -55,7 +55,7 @@ service cloud.firestore {
 
     function isValidUserApiKey(data, userId, keyId) {
       return data.keys().hasAll(['id', 'ownerId', 'label', 'key', 'autoDetectDefault', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'ownerId', 'label', 'key', 'autoDetectDefault', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'label', 'key', 'autoDetectDefault', 'defaultExpirationSec', 'createdAt', 'updatedAt'])
         && data.id is string
         && data.id == keyId
         && data.id.size() >= 4
@@ -73,6 +73,7 @@ service cloud.firestore {
         && data.key.size() == 55
         && data.key.matches('^(picurl|picuel)_[a-f0-9]{48}$')
         && data.autoDetectDefault is bool
+        && (!('defaultExpirationSec' in data) || (data.defaultExpirationSec is int && data.defaultExpirationSec >= 0 && data.defaultExpirationSec <= 2592000))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -230,10 +231,7 @@ service cloud.firestore {
           && incoming().key == existing().key
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
-          && (
-            incoming().diff(existing()).affectedKeys().hasOnly(['label', 'updatedAt'])
-            || incoming().diff(existing()).affectedKeys().hasOnly(['autoDetectDefault', 'updatedAt'])
-          )
+          && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'autoDetectDefault', 'defaultExpirationSec', 'updatedAt'])
           && exists(/databases/$(database)/documents/users/$(userId));
 
         allow delete: if isVerifiedOwner(userId)

@@ -17,6 +17,8 @@ import {
   Link2,
   Loader2,
   Package,
+  RefreshCw,
+  Share2,
   SlidersHorizontal,
   UploadCloud,
   X,
@@ -369,6 +371,7 @@ export function UploadStudio({
           q.result!.title,
           activeLinkFormat,
           q.result!.category === 'image',
+          q.result!.shareUrl,
         ),
       );
     if (lines.length > 0) void copyText(lines.join('\n'), 'all_links');
@@ -387,16 +390,36 @@ export function UploadStudio({
   return (
     <div className="space-y-8">
       {/* Focused Hero Header */}
-      <section className="max-w-3xl">
-        <h1
-          className="text-3xl sm:text-4xl lg:text-[42px] font-display font-bold tracking-tight text-slate-900 dark:text-white leading-[1.15]"
-          style={{ textWrap: 'balance' }}
-        >
-          {t.hero.title}
-        </h1>
-        <p className="mt-3 text-base text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl">
-          {t.hero.subtitle}
-        </p>
+      <section className="space-y-4">
+        <div className="max-w-3xl">
+          <h1
+            className="text-3xl sm:text-4xl lg:text-[42px] font-display font-bold tracking-tight text-slate-900 dark:text-white leading-[1.15]"
+            style={{ textWrap: 'balance' }}
+          >
+            {t.hero.title}
+          </h1>
+          <p className="mt-3 text-base text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl">
+            {t.hero.subtitle}
+          </p>
+        </div>
+
+        {/* Beginner-Friendly 3-Step Flow Indicator (Clean Unboxed Typography) */}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="font-mono font-semibold text-blue-600 dark:text-blue-400">01</span>
+            <span>Drop or choose any file</span>
+          </span>
+          <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">→</span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="font-mono font-semibold text-blue-600 dark:text-blue-400">02</span>
+            <span>Auto-upload &amp; detect metadata</span>
+          </span>
+          <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">→</span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="font-mono font-semibold text-blue-600 dark:text-blue-400">03</span>
+            <span>Copy Direct URL, Share Card, or HTML embed</span>
+          </span>
+        </div>
       </section>
 
       {/* Clean Single-Focus Universal Dropzone (No compression sliders cluttering upload) */}
@@ -592,30 +615,34 @@ export function UploadStudio({
             </div>
 
             {completedItems.length > 0 && (
-              <div className="px-5 py-2.5 bg-slate-50 dark:bg-[#0D131F] border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-lg overflow-x-auto">
-                  {(['direct', 'download', 'html', 'markdown', 'bbcode'] as LinkFormat[]).map((fmt) => (
-                    <button
-                      key={fmt}
-                      type="button"
-                      onClick={() => setActiveLinkFormat(fmt)}
-                      className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                        activeLinkFormat === fmt
-                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                      }`}
-                    >
-                      {fmt === 'direct'
-                        ? 'Direct URL'
-                        : fmt === 'download'
-                          ? 'Download URL'
-                          : fmt === 'html'
-                            ? 'HTML'
-                            : fmt === 'markdown'
-                              ? 'Markdown'
-                              : 'BBCode'}
-                    </button>
-                  ))}
+              <div className="px-4 sm:px-5 py-2.5 bg-slate-50 dark:bg-[#0D131F] border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-lg overflow-x-auto max-w-full">
+                  {(['direct', 'share', 'download', 'html', 'markdown', 'bbcode'] as LinkFormat[]).map(
+                    (fmt) => (
+                      <button
+                        key={fmt}
+                        type="button"
+                        onClick={() => setActiveLinkFormat(fmt)}
+                        className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                          activeLinkFormat === fmt
+                            ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        {fmt === 'direct'
+                          ? 'Direct URL'
+                          : fmt === 'share'
+                            ? 'Share Card'
+                            : fmt === 'download'
+                              ? 'Download'
+                              : fmt === 'html'
+                                ? 'HTML'
+                                : fmt === 'markdown'
+                                  ? 'Markdown'
+                                  : 'BBCode'}
+                      </button>
+                    ),
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -646,7 +673,13 @@ export function UploadStudio({
               {queue.map((item) => {
                 const res = item.result;
                 const embedCode = res
-                  ? formatEmbedCode(res.url, res.title, activeLinkFormat, res.category === 'image')
+                  ? formatEmbedCode(
+                      res.url,
+                      res.title,
+                      activeLinkFormat,
+                      res.category === 'image',
+                      res.shareUrl,
+                    )
                   : null;
                 const isPermanent = Boolean(res?.neverExpires || res?.expiresAt === 0);
 
@@ -737,8 +770,17 @@ export function UploadStudio({
                             </span>
                           )}
                           {item.status === 'error' && (
-                            <span className="text-red-600 dark:text-red-400 font-medium">
-                              {item.error || t.queue.error}
+                            <span className="text-red-600 dark:text-red-400 font-medium inline-flex items-center gap-2 flex-wrap">
+                              <span>{item.error || t.queue.error}</span>
+                              <button
+                                type="button"
+                                disabled={isUploadingBatch}
+                                onClick={() => void uploadSingleItem(item).then((r) => r && onFilesAdded([r]))}
+                                className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline font-sans font-semibold disabled:opacity-50"
+                              >
+                                <RefreshCw className="w-3 h-3" />
+                                <span>Retry</span>
+                              </button>
                             </span>
                           )}
                         </div>
@@ -791,8 +833,8 @@ export function UploadStudio({
 
                     {/* Instant Shareable URL Bar */}
                     {embedCode && res && (
-                      <div className="flex items-center gap-2 pt-1">
-                        <div className="flex-1 min-w-0 flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
+                      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 pt-1">
+                        <div className="flex-1 min-w-[200px] flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
                           <Link2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                           <input
                             type="text"
@@ -802,39 +844,58 @@ export function UploadStudio({
                             className="w-full bg-transparent text-xs font-mono text-slate-800 dark:text-slate-200 focus:outline-none truncate"
                           />
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => void copyText(embedCode, item.localId)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[36px] text-xs font-medium text-white bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-500 rounded-lg transition-colors whitespace-nowrap shrink-0"
-                        >
-                          {copiedId === item.localId ? (
-                            <>
-                              <Check className="w-3.5 h-3.5" />
-                              <span>{t.queue.copied}</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3.5 h-3.5" />
-                              <span>{t.queue.copyLink}</span>
-                            </>
-                          )}
-                        </button>
-                        <a
-                          href={res.downloadUrl || `${res.url}?download=1`}
-                          title={t.queue.download}
-                          className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
-                        >
-                          <Download className="w-4 h-4" />
-                        </a>
-                        <a
-                          href={res.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title={t.dashboard.openFile}
-                          className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
-                        >
-                          <ExternalLink className="w-4 h-4" />
-                        </a>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => void copyText(embedCode, item.localId)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] text-xs font-medium text-white bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-500 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                          >
+                            {copiedId === item.localId ? (
+                              <>
+                                <Check className="w-3.5 h-3.5" />
+                                <span>{t.queue.copied}</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5" />
+                                <span>{t.queue.copyLink}</span>
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void copyText(
+                                res.shareUrl || res.url.replace(/\/(f|i)\//, '/p/'),
+                                `share_${item.localId}`,
+                              )
+                            }
+                            title="Copy Rich Social Share Card Link"
+                            className="p-2 min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+                          >
+                            {copiedId === `share_${item.localId}` ? (
+                              <Check className="w-4 h-4 text-emerald-500" />
+                            ) : (
+                              <Share2 className="w-4 h-4" />
+                            )}
+                          </button>
+                          <a
+                            href={res.downloadUrl || `${res.url}?download=1`}
+                            title={t.queue.download}
+                            className="p-2 min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+                          >
+                            <Download className="w-4 h-4" />
+                          </a>
+                          <a
+                            href={res.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={t.dashboard.openFile}
+                            className="p-2 min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+                          >
+                            <ExternalLink className="w-4 h-4" />
+                          </a>
+                        </div>
                       </div>
                     )}
                   </li>

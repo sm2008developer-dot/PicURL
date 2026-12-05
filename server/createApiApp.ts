@@ -80,9 +80,16 @@ interface StoredFileRecord {
   views: number;
 }
 
+interface KeySettings {
+  defaultExpiration: number;
+  autoDetectDefault: boolean;
+  updatedAt: number;
+}
+
 interface PersistedMeta {
   files: Record<string, StoredFileRecord>;
   revokedKeyHashes: string[];
+  keySettings: Record<string, KeySettings>;
 }
 
 const API_KEY_PATTERN = /^(picurl|picuel)_[a-f0-9]{48}$/;
@@ -288,12 +295,14 @@ function loadMetadata(): PersistedMeta {
       const revokedKeyHashes = Array.isArray(parsed.revokedKeyHashes)
         ? parsed.revokedKeyHashes
         : [];
-      return { files, revokedKeyHashes };
+      const keySettings =
+        parsed.keySettings && typeof parsed.keySettings === 'object' ? parsed.keySettings : {};
+      return { files, revokedKeyHashes, keySettings };
     }
   } catch {
     // Fresh metadata store
   }
-  return { files: {}, revokedKeyHashes: [] };
+  return { files: {}, revokedKeyHashes: [], keySettings: {} };
 }
 
 const store: PersistedMeta = loadMetadata();
@@ -426,6 +435,7 @@ function escapeHtmlAttr(value: string): string {
 
 function serializeRecord(record: StoredFileRecord, baseUrl: string, deleteToken?: string) {
   const directUrl = `${baseUrl}/f/${record.filename}`;
+  const shareUrl = `${baseUrl}/p/${record.filename}`;
   const downloadUrl = `${directUrl}?download=1`;
   const safeAlt = escapeHtmlAttr(record.title);
   const safeMdAlt = record.title.replace(/[\[\]()]/g, '');
@@ -437,6 +447,7 @@ function serializeRecord(record: StoredFileRecord, baseUrl: string, deleteToken?
     original_filename: record.originalFilename,
     filename: record.filename,
     url: directUrl,
+    share_url: shareUrl,
     download_url: downloadUrl,
     relative_url: `/f/${record.filename}`,
     delete_url: deleteToken
@@ -462,6 +473,7 @@ function serializeRecord(record: StoredFileRecord, baseUrl: string, deleteToken?
     views: record.views,
     embed: {
       direct: directUrl,
+      share: shareUrl,
       download: downloadUrl,
       html: isImg
         ? `<img src="${directUrl}" alt="${safeAlt}" />`
@@ -596,9 +608,18 @@ async function handleFileUpload(req: Request, res: Response, requireKey: boolean
       category = 'image';
     }
 
-    const autoDetect = parseAutoDetect(
-      req.body?.auto_detect ?? req.body?.autoDetect ?? req.query.auto_detect ?? req.query.autoDetect,
-    );
+    const keyPref = keyHash ? store.keySettings[keyHash] : undefined;
+    const rawAutoDetect =
+      req.body?.auto_detect ??
+      req.body?.autoDetect ??
+      req.query.auto_detect ??
+      req.query.autoDetect;
+    const autoDetect =
+      rawAutoDetect !== undefined && rawAutoDetect !== ''
+        ? parseAutoDetect(rawAutoDetect)
+        : keyPref
+          ? keyPref.autoDetectDefault
+          : true;
 
     let apkMeta: ApkMetadata | undefined;
     let archiveMeta: ArchiveMetadata | undefined;
@@ -645,7 +666,13 @@ async function handleFileUpload(req: Request, res: Response, requireKey: boolean
     }
     tempFilePath = null;
 
-    const expiration = parseExpiration(req.body?.expiration ?? req.query.expiration);
+    const rawExpiration = req.body?.expiration ?? req.query.expiration;
+    const expiration =
+      rawExpiration !== undefined && rawExpiration !== ''
+        ? parseExpiration(rawExpiration)
+        : keyPref
+          ? parseExpiration(keyPref.defaultExpiration)
+          : DEFAULT_EXPIRATION_SEC;
     const neverExpires = expiration === 0;
     const now = Date.now();
 
@@ -724,7 +751,11 @@ export function createApiApp(): Express {
   app.use('/api/v1', (req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-API-Key');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      'Content-Type, Authorization, X-API-Key, Accept, Origin, X-Requested-With',
+    );
+    res.setHeader('Access-Control-Max-Age', '86400');
     if (req.method === 'OPTIONS') {
       res.status(204).end();
       return;
@@ -782,16 +813,70 @@ ${pages
     res.send(cachedSampleApk);
   });
 
-  app.post('/api/v1/keys', rateLimit(40, 60_000), (_req, res) => {
+  app.post('/api/v1/keys', rateLimit(40, 60_000), (req, res) => {
     const rawKey = `picurl_${crypto.randomBytes(24).toString('hex')}`;
+    const defaultExpiration = parseExpiration(
+      req.body?.default_expiration ?? req.body?.defaultExpirationSec ?? 0,
+    );
+    const autoDetectDefault = parseAutoDetect(
+      req.body?.auto_detect ?? req.body?.autoDetectDefault ?? true,
+    );
+    const now = Date.now();
+    store.keySettings[sha256Text(rawKey)] = {
+      defaultExpiration,
+      autoDetectDefault,
+      updatedAt: now,
+    };
+    saveMetadata();
     res.status(201).json({
       success: true,
       data: {
         api_key: rawKey,
-        created_at: Date.now(),
+        default_expiration: defaultExpiration,
+        auto_detect: autoDetectDefault,
+        created_at: now,
       },
     });
   });
+
+  const updateKeySettingsHandler = (req: Request, res: Response) => {
+    const check = validateApiKey(extractApiKey(req));
+    if (!check.valid || !check.keyHash) {
+      res.status(401).json({ success: false, error: check.error });
+      return;
+    }
+
+    const prev = store.keySettings[check.keyHash] || {
+      defaultExpiration: DEFAULT_EXPIRATION_SEC,
+      autoDetectDefault: true,
+      updatedAt: Date.now(),
+    };
+
+    const rawExp = req.body?.default_expiration ?? req.body?.defaultExpirationSec;
+    const rawAuto = req.body?.auto_detect ?? req.body?.autoDetectDefault;
+
+    const nextSettings: KeySettings = {
+      defaultExpiration:
+        rawExp !== undefined && rawExp !== '' ? parseExpiration(rawExp) : prev.defaultExpiration,
+      autoDetectDefault:
+        rawAuto !== undefined && rawAuto !== '' ? parseAutoDetect(rawAuto) : prev.autoDetectDefault,
+      updatedAt: Date.now(),
+    };
+
+    store.keySettings[check.keyHash] = nextSettings;
+    saveMetadata();
+
+    res.json({
+      success: true,
+      data: {
+        default_expiration: nextSettings.defaultExpiration,
+        auto_detect: nextSettings.autoDetectDefault,
+        updated_at: nextSettings.updatedAt,
+      },
+    });
+  };
+  app.patch('/api/v1/keys/settings', rateLimit(120, 60_000), updateKeySettingsHandler);
+  app.post('/api/v1/keys/settings', rateLimit(120, 60_000), updateKeySettingsHandler);
 
   app.post('/api/v1/keys/revoke', rateLimit(60, 60_000), (req, res) => {
     const rawKey = extractApiKey(req);
@@ -799,7 +884,9 @@ ${pages
       res.status(400).json({ success: false, error: 'Invalid API key format.' });
       return;
     }
-    revokedKeySet.add(sha256Text(rawKey));
+    const hash = sha256Text(rawKey);
+    revokedKeySet.add(hash);
+    delete store.keySettings[hash];
     saveMetadata();
     res.json({ success: true, data: { revoked: true } });
   });
@@ -1026,6 +1113,141 @@ ${pages
   app.head('/f/:filename', serveFileHandler);
   app.get('/i/:filename', serveFileHandler);
   app.head('/i/:filename', serveFileHandler);
+
+  // Rich social share card & preview page (/p/:filename) so shared links display PicURL Title, Description, Logo & Media Preview
+  app.get('/p/:filename', (req, res) => {
+    const { filename } = req.params;
+    const match = SAFE_FILENAME_PATTERN.exec(filename);
+    const baseUrl = getBaseUrl(req);
+    const logoUrl = `${baseUrl}/logo.png`;
+
+    if (!match) {
+      res.status(404).type('text/plain').send('File not found');
+      return;
+    }
+
+    const id = match[1];
+    const record = store.files[id];
+    if (!record || record.filename !== filename) {
+      const notFoundHtml = `<!doctype html>
+<html lang="en"><head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>PicURL – Free Unlimited File, Video &amp; APK Hosting</title>
+<meta name="description" content="Upload and share images, videos, APKs, and files free on PicURL by Code Garage (SM Developer)." />
+<link rel="icon" type="image/png" href="${logoUrl}" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="PicURL · Code Garage" />
+<meta property="og:title" content="PicURL – Free Unlimited File, Video &amp; APK Hosting" />
+<meta property="og:description" content="Upload and share images, videos, APKs, and files free on PicURL by Code Garage (SM Developer)." />
+<meta property="og:image" content="${logoUrl}" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="${logoUrl}" />
+</head><body style="margin:0;background:#0B0F17;color:#F8FAFC;font-family:system-ui,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px;text-align:center;">
+<div style="max-width:440px;">
+  <img src="${logoUrl}" alt="PicURL" width="56" height="56" style="border-radius:14px;margin-bottom:16px;" />
+  <h1 style="margin:0 0 8px;font-size:20px;">File not found or expired</h1>
+  <p style="margin:0 0 20px;font-size:14px;color:#94A3B8;">This shared file link is no longer available on this server.</p>
+  <a href="${baseUrl}/" style="display:inline-block;padding:10px 18px;border-radius:8px;background:#2563EB;color:#fff;text-decoration:none;font-weight:600;font-size:14px;">Open PicURL</a>
+</div></body></html>`;
+      res.status(404).type('text/html; charset=utf-8').send(notFoundHtml);
+      return;
+    }
+
+    const directUrl = `${baseUrl}/f/${record.filename}`;
+    const downloadUrl = `${directUrl}?download=1`;
+    const shareUrl = `${baseUrl}/p/${record.filename}`;
+    const safeTitle = escapeHtmlAttr(record.title);
+    const sizeText = escapeHtmlAttr(formatBytesHuman(record.size));
+    const extUpper = escapeHtmlAttr(record.extension.toUpperCase());
+    const ogTitle = `${safeTitle} – PicURL by Code Garage`;
+    const ogDesc = `Preview or download ${safeTitle}.${escapeHtmlAttr(record.extension)} (${sizeText}) hosted free on PicURL by Code Garage (SM Developer).`;
+    const primaryOgImage = record.category === 'image' ? directUrl : logoUrl;
+
+    let mediaPreviewHtml = `<div style="padding:36px 20px;text-align:center;background:#0B0F17;border-radius:10px;border:1px solid #1E293B;">
+      <div style="font-size:13px;font-family:monospace;color:#60A5FA;margin-bottom:8px;">.${extUpper} · ${sizeText}</div>
+      <div style="font-size:16px;font-weight:600;color:#F8FAFC;word-break:break-word;">${safeTitle}.${escapeHtmlAttr(record.extension)}</div>
+    </div>`;
+
+    if (record.category === 'image') {
+      mediaPreviewHtml = `<div style="background:#0B0F17;border-radius:10px;border:1px solid #1E293B;overflow:hidden;display:flex;justify-content:center;align-items:center;max-height:70vh;">
+        <img src="${directUrl}" alt="${safeTitle}" style="max-width:100%;max-height:70vh;object-fit:contain;display:block;" />
+      </div>`;
+    } else if (record.category === 'video') {
+      mediaPreviewHtml = `<div style="background:#000;border-radius:10px;border:1px solid #1E293B;overflow:hidden;">
+        <video controls playsinline preload="metadata" src="${directUrl}" style="width:100%;max-height:70vh;display:block;"></video>
+      </div>`;
+    } else if (record.category === 'audio') {
+      mediaPreviewHtml = `<div style="padding:28px;background:#0B0F17;border-radius:10px;border:1px solid #1E293B;text-align:center;">
+        <audio controls src="${directUrl}" style="width:100%;max-width:480px;"></audio>
+      </div>`;
+    }
+
+    const apkBlock = record.apk
+      ? `<div style="margin-top:16px;padding:14px;border-radius:10px;background:#0B0F17;border:1px solid #1E293B;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;font-size:12px;">
+          <div><div style="color:#94A3B8;">Package</div><div style="font-family:monospace;color:#F8FAFC;margin-top:2px;word-break:break-all;">${escapeHtmlAttr(record.apk.package_name || 'N/A')}</div></div>
+          <div><div style="color:#94A3B8;">Version</div><div style="font-family:monospace;color:#F8FAFC;margin-top:2px;">${escapeHtmlAttr(record.apk.version_name || '—')} (${record.apk.version_code ?? '—'})</div></div>
+          <div><div style="color:#94A3B8;">SDK</div><div style="font-family:monospace;color:#F8FAFC;margin-top:2px;">Min ${record.apk.min_sdk ?? '—'} · Target ${record.apk.target_sdk ?? '—'}</div></div>
+        </div>`
+      : '';
+
+    const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${ogTitle}</title>
+  <meta name="description" content="${ogDesc}" />
+  <link rel="canonical" href="${shareUrl}" />
+  <link rel="icon" type="image/png" href="${logoUrl}" />
+  <link rel="apple-touch-icon" href="${baseUrl}/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="PicURL · Code Garage" />
+  <meta property="og:title" content="${ogTitle}" />
+  <meta property="og:description" content="${ogDesc}" />
+  <meta property="og:url" content="${shareUrl}" />
+  <meta property="og:image" content="${primaryOgImage}" />
+  <meta property="og:image:alt" content="${safeTitle} hosted on PicURL" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${ogTitle}" />
+  <meta name="twitter:description" content="${ogDesc}" />
+  <meta name="twitter:image" content="${primaryOgImage}" />
+</head>
+<body style="margin:0;background:#0B0F17;color:#F8FAFC;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100vh;display:flex;flex-direction:column;">
+  <header style="border-bottom:1px solid #1E293B;background:#0F1522;padding:14px 20px;">
+    <div style="max-width:900px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;">
+      <a href="${baseUrl}/" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:#fff;font-weight:700;font-size:17px;">
+        <img src="${logoUrl}" alt="PicURL Logo" width="32" height="32" style="border-radius:8px;object-fit:cover;" />
+        <span>PicURL</span>
+      </a>
+      <a href="${baseUrl}/" style="padding:8px 14px;border-radius:8px;background:#2563EB;color:#fff;text-decoration:none;font-size:13px;font-weight:600;">Upload Files</a>
+    </div>
+  </header>
+  <main style="flex:1;max-width:900px;width:100%;margin:0 auto;padding:24px 16px;box-sizing:border-box;">
+    <div style="background:#111827;border:1px solid #1E293B;border-radius:14px;padding:20px;">
+      ${mediaPreviewHtml}
+      ${apkBlock}
+      <div style="margin-top:18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+        <div style="min-width:0;">
+          <h1 style="margin:0;font-size:18px;font-weight:700;word-break:break-word;">${safeTitle}</h1>
+          <div style="margin-top:4px;font-size:12px;color:#94A3B8;font-family:monospace;">.${extUpper} · ${sizeText}</div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <a href="${directUrl}" target="_blank" rel="noopener noreferrer" style="padding:9px 14px;border-radius:8px;border:1px solid #334155;color:#E2E8F0;text-decoration:none;font-size:13px;font-weight:600;">Open Raw File</a>
+          <a href="${downloadUrl}" download style="padding:9px 16px;border-radius:8px;background:#2563EB;color:#fff;text-decoration:none;font-size:13px;font-weight:600;">Download (${sizeText})</a>
+        </div>
+      </div>
+    </div>
+  </main>
+  <footer style="border-top:1px solid #1E293B;padding:16px 20px;text-align:center;font-size:12px;color:#94A3B8;">
+    PicURL · A <strong style="color:#E2E8F0;">Code Garage</strong> Product · Developed by <strong style="color:#E2E8F0;">SM Developer</strong>
+  </footer>
+</body>
+</html>`;
+
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.send(html);
+  });
 
   return app;
 }

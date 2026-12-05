@@ -149,6 +149,12 @@ function sanitizeLabel(label: string): string {
   return cleaned || 'Default API Key';
 }
 
+function sanitizeExpirationSec(sec: unknown): number {
+  const n = Number(sec);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(2592000, Math.max(60, Math.round(n)));
+}
+
 /**
  * Ensures /users/{uid} exists for the signed-in Google user (required by Master Gate rules).
  */
@@ -223,6 +229,10 @@ export function subscribeUserApiKeys(
           label: String(d.label || 'API Key'),
           key: String(d.key || ''),
           autoDetectDefault: d.autoDetectDefault !== false,
+          defaultExpirationSec:
+            typeof d.defaultExpirationSec === 'number'
+              ? sanitizeExpirationSec(d.defaultExpirationSec)
+              : 0,
           createdAt: createdMs,
         };
       });
@@ -244,6 +254,7 @@ export async function createUserApiKeyInFirestore(
   label: string,
   rawKey: string,
   autoDetectDefault = true,
+  defaultExpirationSec = 0,
 ): Promise<UserApiKeyItem> {
   if (!API_KEY_REGEX.test(rawKey)) {
     throw new Error('Invalid API key format.');
@@ -253,6 +264,7 @@ export async function createUserApiKeyInFirestore(
 
   const pathStr = `users/${uid}/apiKeys/${keyId}`;
   const cleanLabel = sanitizeLabel(label);
+  const cleanExpiry = sanitizeExpirationSec(defaultExpirationSec);
 
   try {
     await setDoc(doc(db, 'users', uid, 'apiKeys', keyId), {
@@ -261,6 +273,7 @@ export async function createUserApiKeyInFirestore(
       label: cleanLabel,
       key: rawKey,
       autoDetectDefault: Boolean(autoDetectDefault),
+      defaultExpirationSec: cleanExpiry,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -273,8 +286,39 @@ export async function createUserApiKeyInFirestore(
     label: cleanLabel,
     key: rawKey,
     autoDetectDefault: Boolean(autoDetectDefault),
+    defaultExpirationSec: cleanExpiry,
     createdAt: Date.now(),
   };
+}
+
+export async function updateUserApiKeyInFirestore(
+  uid: string,
+  keyId: string,
+  patch: {
+    label?: string;
+    autoDetectDefault?: boolean;
+    defaultExpirationSec?: number;
+  },
+): Promise<void> {
+  if (!SAFE_ID_REGEX.test(keyId)) return;
+  const pathStr = `users/${uid}/apiKeys/${keyId}`;
+  const payload: Record<string, unknown> = {
+    updatedAt: serverTimestamp(),
+  };
+  if (patch.label !== undefined) {
+    payload.label = sanitizeLabel(patch.label);
+  }
+  if (patch.autoDetectDefault !== undefined) {
+    payload.autoDetectDefault = Boolean(patch.autoDetectDefault);
+  }
+  if (patch.defaultExpirationSec !== undefined) {
+    payload.defaultExpirationSec = sanitizeExpirationSec(patch.defaultExpirationSec);
+  }
+  try {
+    await updateDoc(doc(db, 'users', uid, 'apiKeys', keyId), payload);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, pathStr);
+  }
 }
 
 export async function updateUserApiKeyAutoDetect(
@@ -282,16 +326,7 @@ export async function updateUserApiKeyAutoDetect(
   keyId: string,
   autoDetectDefault: boolean,
 ): Promise<void> {
-  if (!SAFE_ID_REGEX.test(keyId)) return;
-  const pathStr = `users/${uid}/apiKeys/${keyId}`;
-  try {
-    await updateDoc(doc(db, 'users', uid, 'apiKeys', keyId), {
-      autoDetectDefault: Boolean(autoDetectDefault),
-      updatedAt: serverTimestamp(),
-    });
-  } catch (err) {
-    handleFirestoreError(err, OperationType.UPDATE, pathStr);
-  }
+  await updateUserApiKeyInFirestore(uid, keyId, { autoDetectDefault });
 }
 
 export async function deleteUserApiKeyFromFirestore(uid: string, keyId: string): Promise<void> {

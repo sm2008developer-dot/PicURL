@@ -156,7 +156,7 @@ export function DashboardView({
     const lines = filtered
       .filter((item) => selectedIds.has(item.id) && !item.isLocalOnly && item.url)
       .map((item) =>
-        formatEmbedCode(item.url, item.title, linkFormat, item.category === 'image'),
+        formatEmbedCode(item.url, item.title, linkFormat, item.category === 'image', item.shareUrl),
       );
     if (lines.length === 0) {
       onNotify('No hosted links in selection.');
@@ -302,29 +302,33 @@ export function DashboardView({
             </select>
 
             {/* Embed Link Format Selector */}
-            <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-lg overflow-x-auto">
-              {(['direct', 'download', 'html', 'markdown', 'bbcode'] as LinkFormat[]).map((fmt) => (
-                <button
-                  key={fmt}
-                  type="button"
-                  onClick={() => setLinkFormat(fmt)}
-                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                    linkFormat === fmt
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  {fmt === 'direct'
-                    ? 'Direct'
-                    : fmt === 'download'
-                      ? 'Download'
-                      : fmt === 'html'
-                        ? 'HTML'
-                        : fmt === 'markdown'
-                          ? 'MD'
-                          : 'BBCode'}
-                </button>
-              ))}
+            <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-lg overflow-x-auto max-w-full">
+              {(['direct', 'share', 'download', 'html', 'markdown', 'bbcode'] as LinkFormat[]).map(
+                (fmt) => (
+                  <button
+                    key={fmt}
+                    type="button"
+                    onClick={() => setLinkFormat(fmt)}
+                    className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                      linkFormat === fmt
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {fmt === 'direct'
+                      ? 'Direct'
+                      : fmt === 'share'
+                        ? 'Share'
+                        : fmt === 'download'
+                          ? 'Download'
+                          : fmt === 'html'
+                            ? 'HTML'
+                            : fmt === 'markdown'
+                              ? 'MD'
+                              : 'BBCode'}
+                  </button>
+                ),
+              )}
             </div>
           </div>
         </div>
@@ -417,7 +421,13 @@ export function DashboardView({
               item.category === 'image' ? item.localDataUrl || item.url : '';
             const embedCode =
               !item.isLocalOnly && item.url
-                ? formatEmbedCode(item.url, item.title, linkFormat, item.category === 'image')
+                ? formatEmbedCode(
+                    item.url,
+                    item.title,
+                    linkFormat,
+                    item.category === 'image',
+                    item.shareUrl,
+                  )
                 : '';
 
             return (

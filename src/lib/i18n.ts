@@ -157,6 +157,10 @@ export interface Translations {
     creatingKey: string;
     noKeysYet: string;
     copyKey: string;
+    editKey: string;
+    saveChanges: string;
+    cancelEdit: string;
+    defaultExpiryLabel: string;
     deleteKey: string;
     autoDetectToggle: string;
     playgroundTitle: string;
@@ -178,6 +182,7 @@ export interface Translations {
     h6: string;
     h24: string;
     d7: string;
+    d30: string;
   };
   auth: {
     signInGoogle: string;
@@ -347,6 +352,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       creatingKey: 'Creating...',
       noKeysYet: 'No API keys yet. Create your first persistent key above.',
       copyKey: 'Copy Key',
+      editKey: 'Edit',
+      saveChanges: 'Save Changes',
+      cancelEdit: 'Cancel',
+      defaultExpiryLabel: 'File Retention',
       deleteKey: 'Delete',
       autoDetectToggle: 'Auto-Detect APK & File Metadata',
       playgroundTitle: 'Live API & APK Auto-Detect Playground',
@@ -368,6 +377,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       h6: '6 Hours',
       h24: '24 Hours',
       d7: '7 Days',
+      d30: '30 Days',
     },
     auth: {
       signInGoogle: 'Sign in with Google',
@@ -535,6 +545,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       creatingKey: 'তৈরি হচ্ছে...',
       noKeysYet: 'এখনো কোনো API কী নেই। উপরে নাম দিয়ে প্রথম API কী তৈরি করুন।',
       copyKey: 'কী কপি',
+      editKey: 'এডিট',
+      saveChanges: 'সেভ করুন',
+      cancelEdit: 'বাতিল',
+      defaultExpiryLabel: 'ফাইল থাকার মেয়াদ',
       deleteKey: 'ডিলিট',
       autoDetectToggle: 'APK ও ফাইল অটো-ডিটেক্ট চালু',
       playgroundTitle: 'লাইভ API ও APK অটো-ডিটেক্ট প্লেগ্রাউন্ড',
@@ -556,6 +570,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       h6: '৬ ঘণ্টা',
       h24: '২৪ ঘণ্টা',
       d7: '৭ দিন',
+      d30: '৩০ দিন',
     },
     auth: {
       signInGoogle: 'গুগল দিয়ে লগইন',

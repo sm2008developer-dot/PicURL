@@ -10,7 +10,7 @@ export type HostingMode = 'hosted' | 'local';
 
 export type CropPreset = 'free' | '1:1' | '16:9' | '4:3' | '9:16';
 
-export type LinkFormat = 'direct' | 'download' | 'html' | 'markdown' | 'bbcode';
+export type LinkFormat = 'direct' | 'share' | 'download' | 'html' | 'markdown' | 'bbcode';
 
 export type FileCategory = 'image' | 'apk' | 'archive' | 'video' | 'audio' | 'document' | 'other';
 
@@ -39,6 +39,7 @@ export interface UserApiKeyItem {
   label: string;
   key: string;
   autoDetectDefault: boolean;
+  defaultExpirationSec: number; // 0 = Never expire (permanent)
   createdAt: number;
 }
 
@@ -100,6 +101,7 @@ export interface StoredFileItem {
   originalFilename?: string;
   filename: string;
   url: string;
+  shareUrl?: string;
   downloadUrl?: string;
   relativeUrl?: string;
   deleteToken?: string;

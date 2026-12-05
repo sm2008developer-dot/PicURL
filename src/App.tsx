@@ -35,7 +35,7 @@ import {
   subscribeUserApiKeys,
   subscribeUserFiles,
   updateFileExpiryInFirestore,
-  updateUserApiKeyAutoDetect,
+  updateUserApiKeyInFirestore,
 } from './lib/firebase';
 import { TRANSLATIONS } from './lib/i18n';
 import { blobToDataUrl, mimeToExtension } from './lib/imageProcessor';
@@ -47,6 +47,7 @@ import {
   mintServerApiKey,
   revokeServerApiKey,
   saveLocalFile,
+  syncServerApiKeySettings,
   updateServerFile,
   uploadFileToServer,
 } from './lib/storage';
@@ -345,7 +346,7 @@ export default function App() {
     };
   }, [user, notify]);
 
-  // Sync server-hosted files belonging to the signed-in user's API keys
+  // Sync server-hosted files & key default settings belonging to the signed-in user's API keys
   useEffect(() => {
     if (apiKeys.length === 0) {
       setServerFiles([]);
@@ -355,6 +356,12 @@ export default function App() {
     void fetchServerFilesForKeys(apiKeys.map((k) => k.key)).then((fetched) => {
       if (!cancelled) setServerFiles(fetched);
     });
+    for (const k of apiKeys) {
+      void syncServerApiKeySettings(k.key, {
+        defaultExpirationSec: k.defaultExpirationSec,
+        autoDetectDefault: k.autoDetectDefault,
+      }).catch(() => undefined);
+    }
     return () => {
       cancelled = true;
     };
@@ -397,15 +404,20 @@ export default function App() {
   };
 
   // Unlimited persistent API key actions (only changed/deleted by explicit user action)
-  const handleCreateApiKey = async (label: string, autoDetectDefault: boolean) => {
+  const handleCreateApiKey = async (
+    label: string,
+    autoDetectDefault: boolean,
+    defaultExpirationSec: number,
+  ) => {
     if (!user) return;
     try {
-      const rawKey = await mintServerApiKey();
+      const rawKey = await mintServerApiKey({ defaultExpirationSec, autoDetectDefault });
       const created = await createUserApiKeyInFirestore(
         user.uid,
         label,
         rawKey,
         autoDetectDefault,
+        defaultExpirationSec,
       );
       setSelectedKeyId(created.id);
       notify(`API key "${created.label}" created.`);
@@ -414,10 +426,37 @@ export default function App() {
     }
   };
 
+  const handleUpdateApiKey = async (
+    keyItem: UserApiKeyItem,
+    patch: { label: string; autoDetectDefault: boolean; defaultExpirationSec: number },
+  ) => {
+    if (!user) return;
+    try {
+      await updateUserApiKeyInFirestore(user.uid, keyItem.id, patch);
+      await syncServerApiKeySettings(keyItem.key, {
+        defaultExpirationSec: patch.defaultExpirationSec,
+        autoDetectDefault: patch.autoDetectDefault,
+      }).catch(() => undefined);
+      notify(`API key "${patch.label}" updated.`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('permission-denied') || msg.includes('Missing or insufficient permissions')) {
+        notify('Update firestore.rules in Firebase Console (picurl-ebc17) to save key edits.');
+      } else {
+        notify('Could not update API key settings.');
+      }
+      throw err;
+    }
+  };
+
   const handleToggleKeyAutoDetect = async (keyItem: UserApiKeyItem, nextVal: boolean) => {
     if (!user) return;
     try {
-      await updateUserApiKeyAutoDetect(user.uid, keyItem.id, nextVal);
+      await updateUserApiKeyInFirestore(user.uid, keyItem.id, { autoDetectDefault: nextVal });
+      await syncServerApiKeySettings(keyItem.key, {
+        defaultExpirationSec: keyItem.defaultExpirationSec,
+        autoDetectDefault: nextVal,
+      }).catch(() => undefined);
     } catch {
       notify('Could not update key setting.');
     }
@@ -737,6 +776,7 @@ export default function App() {
             selectedKeyId={selectedKeyId}
             onSelectKey={setSelectedKeyId}
             onCreateApiKey={handleCreateApiKey}
+            onUpdateApiKey={handleUpdateApiKey}
             onToggleKeyAutoDetect={handleToggleKeyAutoDetect}
             onDeleteApiKey={handleDeleteApiKey}
             onApiUploaded={(item) => registerUploadedFiles([item])}
@@ -753,13 +793,13 @@ export default function App() {
         )}
       </main>
 
-      {/* Clean SEO Footer with Custom Logo, Multi-Page Links & Privacy Policy */}
+      {/* Clean SEO Footer with Custom Logo, Code Garage & SM Developer Attribution, Multi-Page Links & Privacy Policy */}
       <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F1522] pb-16 md:pb-0">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
-          <div className="flex items-center gap-2.5">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <img
               src="/logo.png"
-              alt="PicURL"
+              alt="PicURL by Code Garage"
               width={24}
               height={24}
               className="w-6 h-6 rounded-md object-cover shrink-0"
@@ -769,9 +809,17 @@ export default function App() {
             </span>
             <span aria-hidden="true">·</span>
             <span>
-              {lang === 'bn'
-                ? 'ফ্রি আনলিমিটেড ফাইল, ভিডিও ও APK স্টোরেজ'
-                : 'Free Unlimited File, Video & APK Storage'}
+              {lang === 'bn' ? 'কোম্পানি:' : 'By'}{' '}
+              <strong className="font-semibold text-slate-800 dark:text-slate-200">
+                Code Garage
+              </strong>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {lang === 'bn' ? 'ডেভেলপার:' : 'Developer:'}{' '}
+              <strong className="font-semibold text-slate-800 dark:text-slate-200">
+                SM Developer
+              </strong>
             </span>
           </div>
 

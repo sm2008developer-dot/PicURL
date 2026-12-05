@@ -103,7 +103,9 @@ export function PrivacyPolicyView({
                   : 'Acceptable use guidelines, content ownership, and service terms for PicURL file hosting, Image Studio, and REST API.'}
             </p>
             <p className="mt-2 text-xs font-mono text-slate-400 dark:text-slate-500">
-              {isBn ? 'সর্বশেষ আপডেট: ডিসেম্বর ২০২৬' : 'Last updated: December 2026'}
+              {isBn
+                ? 'পরিচালনায়: Code Garage · ডেভেলপার: SM Developer · সর্বশেষ আপডেট: ডিসেম্বর ২০২৬'
+                : 'Operated by Code Garage · Developer: SM Developer · Last updated: December 2026'}
             </p>
           </div>
         </div>

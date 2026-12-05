@@ -6,13 +6,14 @@
     <title>PicURL – Free Unlimited File, Video &amp; APK Hosting with API</title>
     <meta
       name="description"
-      content="Upload images, videos, APKs &amp; unlimited files free with instant direct URLs, APK Auto-Detect API, Image Studio &amp; fast CDN. No signup needed."
+      content="Upload images, videos, APKs &amp; unlimited files free with instant direct URLs, APK Auto-Detect API, Image Studio &amp; fast CDN. Built by Code Garage (SM Developer)."
     />
     <meta
       name="keywords"
-      content="PicURL, image to link converter, unlimited file hosting, free direct link generator, Android APK hosting API, APK version code auto detect, video to direct URL, free CDN storage, WebP image compressor to URL, ImgBB alternative"
+      content="PicURL, Code Garage, SM Developer, image to link converter, unlimited file hosting, free direct link generator, Android APK hosting API, APK version code auto detect, video to direct URL, free CDN storage, WebP image compressor to URL, ImgBB alternative"
     />
-    <meta name="author" content="PicURL" />
+    <meta name="author" content="SM Developer – Code Garage" />
+    <meta name="publisher" content="Code Garage" />
     <meta
       name="robots"
       content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
@@ -20,21 +21,30 @@
     <meta name="googlebot" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <meta name="theme-color" content="#0B0F17" />
     <meta name="application-name" content="PicURL" />
-    <link rel="icon" type="image/png" href="/logo.png" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <!-- Google Search Site Logo & Multi-Device Favicons -->
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/logo.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/logo.png" />
+    <link rel="shortcut icon" href="/logo.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
 
     <!-- OpenGraph Social Share Card -->
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="PicURL" />
+    <meta property="og:site_name" content="PicURL · Code Garage" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:locale:alternate" content="bn_BD" />
     <meta property="og:title" content="PicURL – Free Unlimited File, Video &amp; APK Hosting with API" />
     <meta
       property="og:description"
-      content="Upload images, videos, APKs &amp; unlimited files free with instant direct URLs, APK Auto-Detect API, Image Studio &amp; fast CDN. No signup needed."
+      content="Upload images, videos, APKs &amp; unlimited files free with instant direct URLs, APK Auto-Detect API, Image Studio &amp; fast CDN. Built by Code Garage (SM Developer)."
     />
     <meta property="og:image" content="/logo.png" />
-    <meta property="og:image:alt" content="PicURL Unlimited File, Video &amp; APK Cloud Storage Logo" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1254" />
+    <meta property="og:image:height" content="1254" />
+    <meta property="og:image:alt" content="PicURL by Code Garage – Cloud Storage &amp; API Logo" />
     <meta property="og:url" content="/" />
 
     <!-- Twitter / X Card -->
@@ -42,7 +52,7 @@
     <meta name="twitter:title" content="PicURL – Free Unlimited File, Video &amp; APK Hosting with API" />
     <meta
       name="twitter:description"
-      content="Upload images, videos, APKs &amp; unlimited files free with instant direct URLs, APK Auto-Detect API, Image Studio &amp; fast CDN."
+      content="Upload images, videos, APKs &amp; unlimited files free with instant direct URLs, APK Auto-Detect API, Image Studio &amp; fast CDN. Built by Code Garage."
     />
     <meta name="twitter:image" content="/logo.png" />
 
@@ -53,15 +63,29 @@
         "@graph": [
           {
             "@type": "Organization",
-            "name": "PicURL",
-            "logo": "/logo.png",
-            "description": "PicURL provides fast, free, unlimited-size file, image, video, and Android APK cloud hosting with instant direct CDN URLs and a developer REST API."
+            "name": "Code Garage",
+            "brand": "PicURL",
+            "founder": {
+              "@type": "Person",
+              "name": "SM Developer"
+            },
+            "logo": {
+              "@type": "ImageObject",
+              "url": "/logo.png",
+              "width": 1254,
+              "height": 1254
+            },
+            "description": "Code Garage builds fast, developer-friendly web platforms including PicURL, led by SM Developer."
           },
           {
             "@type": "WebSite",
             "name": "PicURL",
-            "alternateName": "PicURL Cloud Storage & API",
+            "alternateName": "PicURL by Code Garage",
             "description": "Free unlimited file, image, video & Android APK hosting with direct links, Image Studio, and persistent developer API keys.",
+            "publisher": {
+              "@type": "Organization",
+              "name": "Code Garage"
+            },
             "inLanguage": ["en", "bn"]
           },
           {
@@ -71,6 +95,14 @@
             "operatingSystem": "All",
             "browserRequirements": "Requires JavaScript",
             "isAccessibleForFree": true,
+            "creator": {
+              "@type": "Person",
+              "name": "SM Developer"
+            },
+            "publisher": {
+              "@type": "Organization",
+              "name": "Code Garage"
+            },
             "description": "Free ultra-fast unlimited file, image, video, and Android APK hosting platform with instant direct CDN links, built-in Image Studio, and persistent developer REST API keys.",
             "image": "/logo.png",
             "offers": {
@@ -80,10 +112,10 @@
             },
             "featureList": [
               "Unlimited file size drag-and-drop uploads with real-time percentage and speed tracking",
-              "Instant direct image, video HTTP range streaming, and APK download links",
+              "Instant direct image, video HTTP range streaming, share card previews, and APK download links",
               "Automatic Android APK package name, versionCode, versionName, SDK, ABI, and SHA-256 detection",
               "Dedicated client-side Image Studio for WebP, JPEG, and PNG compression, resizing, cropping, and EXIF stripping",
-              "Unlimited persistent developer REST API keys with copyable Base URL and Google Sign-In sync",
+              "Unlimited persistent developer REST API keys with live HTML, Java, JavaScript, Python, PHP & cURL code snippets",
               "Permanent links that never expire or customizable auto-expiration timers"
             ]
           },
@@ -95,7 +127,7 @@
                 "name": "Is PicURL completely free with unlimited file size?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Yes. PicURL lets you upload images, videos, APKs, ZIP archives, and documents with no artificial file size cap and no sign-up required for public uploads."
+                  "text": "Yes. PicURL by Code Garage lets you upload images, videos, APKs, ZIP archives, and documents with instant direct URLs and no sign-up required for public uploads."
                 }
               },
               {
@@ -116,10 +148,10 @@
               },
               {
                 "@type": "Question",
-                "name": "How does PicURL protect user privacy and image metadata?",
+                "name": "Who created PicURL?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Guest uploads require no account or email. Image Studio compresses photos locally in your browser and strips GPS/camera EXIF metadata automatically, and signed-in API keys are secured with Firebase per-user rules."
+                  "text": "PicURL is developed by SM Developer at Code Garage as a fast, privacy-first universal file hosting and developer API platform."
                 }
               }
             ]
@@ -151,7 +183,7 @@
     <noscript>
       <main style="max-width:760px;margin:40px auto;padding:20px;font-family:system-ui,sans-serif;line-height:1.6;">
         <h1>PicURL – Free Unlimited File, Video &amp; APK Hosting with API</h1>
-        <p>Upload images, videos, Android APKs, ZIP archives, and documents with unlimited file size and instant direct CDN URLs. Includes Image Studio compression, APK Auto-Detect REST API, and privacy-first permanent links.</p>
+        <p>Built by Code Garage (SM Developer). Upload images, videos, Android APKs, ZIP archives, and documents with instant direct CDN URLs, Image Studio compression, and APK Auto-Detect REST API.</p>
         <nav>
           <a href="/">Upload</a> |
           <a href="/storage">Storage</a> |

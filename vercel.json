@@ -7,6 +7,7 @@
     { "source": "/api/v1/(.*)", "destination": "/api/handler" },
     { "source": "/f/(.*)", "destination": "/api/handler" },
     { "source": "/i/(.*)", "destination": "/api/handler" },
+    { "source": "/p/(.*)", "destination": "/api/handler" },
     { "source": "/sitemap.xml", "destination": "/api/handler" },
     { "source": "/robots.txt", "destination": "/api/handler" },
     { "source": "/(.*)", "destination": "/index.html" }
